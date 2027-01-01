@@ -118,6 +118,7 @@ def get_settings() -> dict:
             "pre_roll_seconds": config.pre_roll,
             "post_roll_seconds": config.post_roll,
             "segment_retention_minutes": config.segment_retention_min,
+            "walkby_retention_days": config.walkby_retention_days,
         },
         "models": {
             "gate_backend": config.gate_backend,
@@ -499,11 +500,67 @@ def retry_event(event_id: int) -> dict:
     return {"ok": True}
 
 
+@app.post("/api/events/{event_id}/reprocess")
+def reprocess(event_id: int) -> dict:
+    """Run the detector, gate, and verdict again on this event's saved frames.
+
+    Runs in the background, so the card updates when it finishes. Sends no
+    alerts, and captures no new footage.
+    """
+    from pathlib import Path as _Path
+
+    from .pipeline import reprocess_event
+
+    event = store.get_event(event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="no such event")
+    if not event.get("clip_path"):
+        raise HTTPException(status_code=409, detail="this event has no saved clip")
+    frames_dir = config.evidence_dir / _Path(event["clip_path"]).parent / "frames"
+    if not any(frames_dir.glob("*.jpg")):
+        raise HTTPException(status_code=409, detail="this event has no saved frames")
+
+    def run() -> None:
+        try:
+            reprocess_event(event_id, config)
+        except Exception:
+            log.exception("re-running event %d failed", event_id)
+
+    threading.Thread(target=run, daemon=True, name=f"reprocess-{event_id}").start()
+    return {"ok": True, "detail": "re-running analysis"}
+
+
 @app.delete("/api/events/{event_id}")
 def delete_event(event_id: int) -> dict:
     if not store.delete_event(event_id):
         raise HTTPException(status_code=404, detail="no such event")
     return {"ok": True}
+
+
+@app.post("/api/cleanup/walkbys")
+def cleanup_walkbys(dry_run: bool = False) -> dict:
+    """Delete walk-by events older than the retention period, or just count them."""
+    from .cleanup import run_once
+
+    count = run_once(store, dry_run=dry_run)
+    return {"count": count, "days": config.walkby_retention_days, "dry_run": dry_run}
+
+
+class DeleteManyBody(BaseModel):
+    ids: list[int]
+
+
+@app.post("/api/events/delete-many")
+def delete_events(body: DeleteManyBody) -> dict:
+    """Delete several events. Each one removes its row, clip, frames, and thumbnail."""
+    deleted = 0
+    missing: list[int] = []
+    for event_id in dict.fromkeys(body.ids):  # drop duplicate ids, keep order
+        if store.delete_event(event_id):
+            deleted += 1
+        else:
+            missing.append(event_id)
+    return {"ok": True, "deleted": deleted, "missing": missing}
 
 
 @app.post("/api/events/{event_id}/note")

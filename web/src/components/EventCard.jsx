@@ -8,21 +8,41 @@ const SUBJECT_ICON = {
   none: '-',
 }
 
-export default function EventCard({ event, selected, onSelect }) {
+export default function EventCard({
+  event,
+  selected,
+  onSelect,
+  selectMode = false,
+  checked = false,
+  onToggleCheck,
+}) {
   const { tone, label } = classify(event)
   const thumb = evidenceUrl(event.thumb_path)
 
+  function handleClick() {
+    if (selectMode) onToggleCheck(event.id)
+    else onSelect(event.id)
+  }
+
   return (
     <button
-      className={`card card-${tone} ${selected ? 'card-selected' : ''}`}
-      onClick={() => onSelect(event.id)}
+      className={`card card-${tone} ${selected ? 'card-selected' : ''} ${
+        checked ? 'card-checked' : ''
+      }`}
+      onClick={handleClick}
       type="button"
+      aria-pressed={selectMode ? checked : undefined}
     >
       <div className="card-thumb">
         {thumb ? (
           <img src={thumb} alt={`Event ${event.id}`} loading="lazy" />
         ) : (
           <div className="card-thumb-empty">no frame</div>
+        )}
+        {selectMode && (
+          <span className={`card-check ${checked ? 'card-check-on' : ''}`} aria-hidden="true">
+            {checked ? '✓' : ''}
+          </span>
         )}
         <span className={`badge badge-${tone}`}>{label}</span>
         {event.camera_name && <span className="badge badge-cam">{event.camera_name}</span>}

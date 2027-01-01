@@ -40,6 +40,7 @@ Remove-Item -LiteralPath (Join-Path $root "dist\PoopWatch") -Recurse -Force -Err
     --add-data ((Join-Path $root "web\dist") + ";web\dist") `
     --collect-submodules uvicorn `
     --collect-data ultralytics `
+    --collect-all torchvision `
     --hidden-import keyring.backends.Windows `
     --hidden-import pystray._win32 `
     (Join-Path $root "packaging\poopwatch_desktop.py")

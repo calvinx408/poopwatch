@@ -501,6 +501,18 @@ export default function SettingsPanel({ onClose, onSaved }) {
               />
               <small className="muted">Disk use ≈ cameras × this × bitrate</small>
             </label>
+            <label>
+              <span>Delete walk-bys after (days)</span>
+              <input
+                type="number"
+                min="1"
+                max="3650"
+                value={capture.walkby_retention_days}
+                onChange={(e) => patch('capture', 'walkby_retention_days', Number(e.target.value))}
+                disabled={!editable}
+              />
+              <small className="muted">Used by the Delete old walk-bys button on the Walk-bys filter</small>
+            </label>
           </div>
         </section>
 

@@ -40,6 +40,16 @@ export const getEvent = (id) => request(`/api/events/${id}`)
 
 export const deleteEvent = (id) => request(`/api/events/${id}`, { method: 'DELETE' })
 
+export const cleanupWalkbys = (dryRun) =>
+  request(`/api/cleanup/walkbys?dry_run=${dryRun ? 'true' : 'false'}`, { method: 'POST' })
+
+export const deleteEvents = (ids) =>
+  request('/api/events/delete-many', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ ids }),
+  })
+
 export const setReview = (id, review) =>
   request(`/api/events/${id}/review`, {
     method: 'POST',
@@ -106,4 +116,6 @@ export const setReviewNote = (id, note) =>
   })
 
 export const retryEvent = (id) => request(`/api/events/${id}/retry`, { method: 'POST' })
+
+export const reprocessEvent = (id) => request(`/api/events/${id}/reprocess`, { method: 'POST' })
 

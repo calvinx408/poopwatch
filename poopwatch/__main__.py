@@ -235,6 +235,19 @@ def cmd_watch(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_cleanup(args: argparse.Namespace) -> int:
+    from .cleanup import run_once
+    from .store import Store
+
+    days = config.walkby_retention_days
+    n = run_once(Store(config), dry_run=args.dry_run)
+    if args.dry_run:
+        print(OK, str(n) + " walk-by event(s) older than " + str(days) + " days would be deleted")
+    else:
+        print(OK, "deleted " + str(n) + " walk-by event(s) older than " + str(days) + " days")
+    return 0
+
+
 def cmd_desktop(args: argparse.Namespace) -> int:
     from .desktop import run
 
@@ -290,6 +303,10 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("watch", help="run the watchers in the foreground")
 
+    p_cleanup = sub.add_parser("cleanup", help="delete walk-by events past the retention period")
+    p_cleanup.add_argument("--dry-run", action="store_true",
+                           help="only count them, delete nothing")
+
     p_desktop = sub.add_parser("desktop", help="run the dashboard in its own window")
     p_desktop.add_argument("--no-watch", action="store_true",
                            help="show the UI without starting capture")
@@ -322,6 +339,7 @@ def main(argv: list[str] | None = None) -> int:
         "probe": cmd_probe,
         "watch": cmd_watch,
         "desktop": cmd_desktop,
+        "cleanup": cmd_cleanup,
         "replay": cmd_replay,
         "export-false-positives": cmd_export_false_positives,
         "save-case": cmd_save_case,

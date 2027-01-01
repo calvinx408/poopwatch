@@ -21,6 +21,7 @@ CAPTURE_FIELDS: dict[str, type] = {
     "pre_roll_seconds": int,
     "post_roll_seconds": int,
     "segment_retention_minutes": int,
+    "walkby_retention_days": int,
 }
 MODEL_FIELDS: dict[str, type] = {
     "gate_backend": str,
@@ -159,6 +160,9 @@ def save(data: dict[str, Any]) -> list[str]:
     retention = capture.get("segment_retention_minutes")
     if retention is not None and not 1 <= retention <= 1440:
         raise SettingsError("segment_retention_minutes must be between 1 and 1440")
+    walkby_days = capture.get("walkby_retention_days")
+    if walkby_days is not None and not 1 <= walkby_days <= 3650:
+        raise SettingsError("walkby_retention_days must be between 1 and 3650")
 
     # SMTP password: credential store if we can, otherwise keep the previous
     # value rather than silently dropping it.

@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { deleteEvent, evidenceUrl, getEvent, retryEvent, setReview, setReviewNote } from '../api'
+import {
+  deleteEvent,
+  evidenceUrl,
+  getEvent,
+  reprocessEvent,
+  retryEvent,
+  setReview,
+  setReviewNote,
+} from '../api'
 import { classify, formatOffset, formatPercent, formatTime, STAGE_LABELS } from '../format'
 
 const REVIEW_BUTTONS = [
@@ -13,6 +21,8 @@ export default function EventDetail({ eventId, onClose, onReviewed, onDeleted })
   const [error, setError] = useState(null)
   const [frameIndex, setFrameIndex] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [rerunning, setRerunning] = useState(false)
+  const [rerunNote, setRerunNote] = useState(null)
   // Notes save only when the Save button is pressed.
   const [note, setNote] = useState('')
   const [noteSaved, setNoteSaved] = useState(true)
@@ -72,6 +82,21 @@ export default function EventDetail({ eventId, onClose, onReviewed, onDeleted })
       setError(e.message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function rerun() {
+    setRerunning(true)
+    setRerunNote(null)
+    setError(null)
+    try {
+      await reprocessEvent(eventId)
+      setRerunNote('Re-running. Reopen this event in a minute to see the new result.')
+      onReviewed?.()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setRerunning(false)
     }
   }
 
@@ -258,6 +283,16 @@ export default function EventDetail({ eventId, onClose, onReviewed, onDeleted })
                   Save note
                 </button>
               </div>
+            </div>
+
+            <div className="drawer-review">
+              <span className="muted small">Analysis</span>
+              <div className="btn-row">
+                <button className="btn" disabled={saving || rerunning} onClick={rerun}>
+                  {rerunning ? 'Starting…' : 'Re-run analysis'}
+                </button>
+              </div>
+              {rerunNote && <span className="muted small">{rerunNote}</span>}
             </div>
 
             <div className="drawer-review">

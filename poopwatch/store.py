@@ -188,6 +188,16 @@ class Store:
             ).fetchall()
         return [self._hydrate(r) for r in rows]
 
+    def walkby_ids_before(self, cutoff_epoch: float) -> list[int]:
+        """Walk-by events (a dog the gate saw but not squatting) older than the cutoff."""
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT id FROM events WHERE stage = 'gate_rejected' "
+                "AND subject = 'dog' AND trigger_at < ? ORDER BY trigger_at",
+                (cutoff_epoch,),
+            ).fetchall()
+        return [r[0] for r in rows]
+
     def mark_interrupted(self) -> int:
         """Call once at startup, before any analysis runs. Events still in an
         in-progress stage were left behind by a restart: their worker thread

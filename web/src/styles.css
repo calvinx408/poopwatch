@@ -972,3 +972,47 @@ code {
   background: var(--surface-2);
 }
 
+
+/* ---------------------------------------------------- select and delete many */
+.select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.select-bar-spacer {
+  flex: 1;
+}
+.chip-danger {
+  color: var(--violation);
+  border-color: var(--violation);
+}
+.card-checked {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.card-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 2px solid var(--text);
+  background: rgba(13, 16, 19, 0.7);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+.card-check-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0d1013;
+}

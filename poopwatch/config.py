@@ -287,6 +287,10 @@ class Config:
     segment_retention_min: int = field(
         default_factory=lambda: _int("SEGMENT_RETENTION_MINUTES", "capture",
                                      "segment_retention_minutes", 20))
+    # Walk-by events older than this many days are deleted by the cleanup button.
+    walkby_retention_days: int = field(
+        default_factory=lambda: _int("WALKBY_RETENTION_DAYS", "capture",
+                                     "walkby_retention_days", 21))
 
     # Models
     gate_backend: str = field(

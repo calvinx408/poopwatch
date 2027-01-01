@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getEvents, getStatus, startWatcher, stopWatcher, testTrigger } from './api'
+import {
+  cleanupWalkbys,
+  deleteEvents,
+  getEvents,
+  getStatus,
+  startWatcher,
+  stopWatcher,
+  testTrigger,
+} from './api'
 import EventCard from './components/EventCard'
 import EventDetail from './components/EventDetail'
 import SettingsPanel from './components/SettingsPanel'
@@ -34,6 +42,13 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showCameraFeed, setShowCameraFeed] = useState(true)
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [walkbyInfo, setWalkbyInfo] = useState(null) // { count, days } of old walk-bys
+  const [cleaning, setCleaning] = useState(false)
+  const [confirmClean, setConfirmClean] = useState(false)
 
   // Polling reads the latest filters without re-creating the interval.
   const filters = useRef({ filter, cameraFilter })
@@ -82,6 +97,75 @@ export default function App() {
       setError(err.message)
     } finally {
       setBusy(false)
+    }
+  }
+
+  function toggleSelectMode() {
+    setSelectMode(!selectMode)
+    setSelectedIds(new Set())
+    setConfirming(false)
+  }
+
+  function toggleCheck(id) {
+    setConfirming(false)
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  async function countOldWalkbys() {
+    try {
+      setWalkbyInfo(await cleanupWalkbys(true))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  // Count the old walk-bys whenever the Walk-bys filter is opened.
+  useEffect(() => {
+    if (filter === 'walkbys') countOldWalkbys()
+    else setWalkbyInfo(null)
+    setConfirmClean(false)
+  }, [filter])
+
+  async function deleteOldWalkbys() {
+    setCleaning(true)
+    try {
+      const r = await cleanupWalkbys(false)
+      setToast(`Deleted ${r.count} walk-by${r.count === 1 ? '' : 's'} older than ${r.days} days`)
+      setConfirmClean(false)
+      await countOldWalkbys()
+      await refresh()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setCleaning(false)
+    }
+  }
+
+  function selectAllShown() {
+    setConfirming(false)
+    setSelectedIds(new Set(events.map((e) => e.id)))
+  }
+
+  async function deleteSelected() {
+    setDeleting(true)
+    try {
+      const ids = Array.from(selectedIds)
+      const res = await deleteEvents(ids)
+      if (selected !== null && selectedIds.has(selected)) setSelected(null)
+      setToast(`Deleted ${res.deleted} event${res.deleted === 1 ? '' : 's'}`)
+      setSelectedIds(new Set())
+      setConfirming(false)
+      setSelectMode(false)
+      await refresh()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -177,8 +261,69 @@ export default function App() {
           </>
         )}
 
+        <button className={`chip ${selectMode ? 'chip-active' : ''}`} onClick={toggleSelectMode}>
+          {selectMode ? 'Done selecting' : 'Select'}
+        </button>
+
         <span className="muted small">{events.length} shown</span>
       </nav>
+
+      {filter === 'walkbys' && walkbyInfo && (
+        <div className="select-bar">
+          <span className="muted small">
+            {walkbyInfo.count} walk-by{walkbyInfo.count === 1 ? '' : 's'} older than{' '}
+            {walkbyInfo.days} days
+          </span>
+          <span className="select-bar-spacer" />
+          {walkbyInfo.count > 0 &&
+            (confirmClean ? (
+              <>
+                <button className="chip chip-danger" onClick={deleteOldWalkbys} disabled={cleaning}>
+                  {cleaning ? 'Deleting…' : `Yes, delete ${walkbyInfo.count}`}
+                </button>
+                <button className="chip" onClick={() => setConfirmClean(false)} disabled={cleaning}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button className="chip chip-danger" onClick={() => setConfirmClean(true)}>
+                Delete old walk-bys
+              </button>
+            ))}
+        </div>
+      )}
+
+      {selectMode && (
+        <div className="select-bar">
+          <button className="chip" onClick={selectAllShown} disabled={events.length === 0}>
+            Select all {events.length}
+          </button>
+          <button
+            className="chip"
+            onClick={() => setSelectedIds(new Set())}
+            disabled={selectedIds.size === 0}
+          >
+            Clear
+          </button>
+          <span className="muted small">{selectedIds.size} selected</span>
+          <span className="select-bar-spacer" />
+          {selectedIds.size > 0 &&
+            (confirming ? (
+              <>
+                <button className="chip chip-danger" onClick={deleteSelected} disabled={deleting}>
+                  {deleting ? 'Deleting…' : `Yes, delete ${selectedIds.size}`}
+                </button>
+                <button className="chip" onClick={() => setConfirming(false)} disabled={deleting}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button className="chip chip-danger" onClick={() => setConfirming(true)}>
+                Delete {selectedIds.size}
+              </button>
+            ))}
+        </div>
+      )}
 
       {events.length === 0 && !eventsLoaded ? (
         <div className="empty">
@@ -201,6 +346,9 @@ export default function App() {
               event={event}
               selected={selected === event.id}
               onSelect={setSelected}
+              selectMode={selectMode}
+              checked={selectedIds.has(event.id)}
+              onToggleCheck={toggleCheck}
             />
           ))}
         </main>
