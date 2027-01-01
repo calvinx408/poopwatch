@@ -126,7 +126,17 @@ detection, snapshots, and RTSP, and tells you which piece is the broken one.
 ## Running
 
 Open PoopWatch with `dist\PoopWatch.exe`. The window fills the screen, starts
-the camera watchers, and closing the window stops them.
+the camera watchers, and closing the window stops them. Minimizing the window
+hides it to the notification area (bottom right, near the clock). Click the
+PoopWatch icon there to bring it back.
+
+### On your phone
+
+Open a browser on your phone and go to `http://<this PC's IP>:8420`, for example
+`http://192.168.4.143:8420`. The phone has to be on the same Wi-Fi. To find the
+PC's address, run `ipconfig` and look for the IPv4 address of your Wi-Fi
+adapter. The first time PoopWatch runs, Windows may ask whether to allow it
+through the firewall. Allow it on private networks.
 
 ```bash
 .venv\Scripts\python -m poopwatch desktop    # same app, run from source
@@ -256,6 +266,10 @@ What you get:
 
 Choose the optional alerts with the **Extra alerts** dropdown in Settings.
 
+To open an alert's event on your phone, enter the dashboard address under
+**Alerts**, for example `http://192.168.4.143:8420`. Use this PC's address. Your
+phone has to be on the same Wi-Fi, or on a private network such as Tailscale.
+
 ## Checking and improving detection
 
 Check the cameras whenever recordings look damaged or stop:
@@ -321,9 +335,10 @@ not consented to being filmed and analyzed. A few things follow from that:
 - Camera credentials are scrubbed from ffmpeg error output before it is logged
   or served, because ffmpeg echoes the RTSP URL, password included, in most
   of its error messages, and the dashboard displays those.
-- The app's web server listens on `127.0.0.1` only, so nothing outside this
-  computer can reach it. The dashboard is a window, not a web page you can open
-  from other devices.
+- The app's web server listens on your home network, with no login. Anyone on
+  the same Wi-Fi who knows the PC's address can open the dashboard and see the
+  footage. Don't forward the port on your router, and don't use this on a
+  network you don't trust.
 - Frames of your camera's view are sent to the Anthropic API when stage 3 runs.
   Set `VERDICT_MODEL=ollama` if you would rather nothing left the machine.
 - Camera recording laws vary by jurisdiction, particularly where audio or a

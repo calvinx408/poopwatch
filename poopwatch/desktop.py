@@ -4,9 +4,9 @@ Runs the dashboard server and the camera watchers in this process, and shows
 the dashboard in a native window instead of a browser tab. The packaged
 PoopWatch.exe starts this. From source: `python -m poopwatch desktop`.
 
-The server only listens on this computer (127.0.0.1), so the window needs no
-password. To open the dashboard from other devices, use `python -m poopwatch
-serve` instead.
+The server listens on every network interface, so phones and other devices on
+the same network can open the dashboard at http://<this PC's IP>:8420. There is
+no login. The window itself talks to the server on 127.0.0.1.
 """
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ from .config import config
 
 log = logging.getLogger(__name__)
 
-HOST = "127.0.0.1"
+HOST = "127.0.0.1"         # where the window connects
+BIND_HOST = "0.0.0.0"      # where the server listens: all network interfaces
 
 
 def _alert(message: str) -> None:
@@ -36,7 +37,7 @@ def _alert(message: str) -> None:
 def _port_free(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         try:
-            s.bind((HOST, port))
+            s.bind((BIND_HOST, port))
             return True
         except OSError:
             return False
@@ -129,7 +130,7 @@ def run(no_watch: bool = False) -> int:
         start_watchdog(pool)
 
     server = uvicorn.Server(uvicorn.Config(
-        app, host=HOST, port=port, log_level="warning"))
+        app, host=BIND_HOST, port=port, log_level="warning"))
     web = threading.Thread(target=server.run, name="dashboard", daemon=True)
     web.start()
 
