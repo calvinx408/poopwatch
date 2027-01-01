@@ -34,11 +34,11 @@ jobs:
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
 
-      - name: Zip the app folder
+      - name: Name the exe for this release
         shell: pwsh
         run: |
           $tag = "v$env:GITHUB_RUN_NUMBER"
-          Compress-Archive -Path dist\PoopWatch -DestinationPath "PoopWatch-$tag-windows.zip"
+          Copy-Item dist\PoopWatch.exe "PoopWatch-$tag.exe"
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Publish release
@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $sha = "${{ github.sha }}".Substring(0, 7)
-          gh release create $env:TAG "PoopWatch-$env:TAG-windows.zip" `
+          gh release create $env:TAG "PoopWatch-$env:TAG.exe" `
             --target $env:GITHUB_SHA `
             --title "PoopWatch $env:TAG" `
-            --notes "Built from commit $sha on main. Unzip the whole folder and run PoopWatch.exe inside it."
+            --notes "Built from commit $sha on main. Download PoopWatch-$env:TAG.exe and run it."

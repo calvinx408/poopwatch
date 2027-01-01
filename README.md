@@ -87,8 +87,8 @@ trigger, which is usually where the evidence actually is.
 
 Every push to `main` builds a Windows app and publishes it on the
 [releases page](https://github.com/calvinx408/poopwatch/releases). Download the
-zip for the newest release, unzip the whole folder, and run `PoopWatch.exe`
-inside it. Keep the folder together: the exe needs the files beside it.
+exe for the newest release and run it. It's one file, with nothing else to
+install. The first start takes a few seconds while the app unpacks.
 
 ## Setup
 
@@ -103,9 +103,8 @@ ollama pull qwen2.5vl:7b
 powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
 ```
 
-The build writes `dist\PoopWatch\PoopWatch.exe`. Run that file to start the app.
-The whole `dist\PoopWatch` folder is the program, so copy the folder, not just
-the exe. Rebuild after changing code.
+The build writes `dist\PoopWatch.exe`, a single file you can copy anywhere. Rebuild
+after changing code.
 
 Camera addresses, passwords, and alert settings are entered in the app's
 **Settings** panel, so you don't need a `.env` file. Copy `.env.example` to
@@ -126,8 +125,8 @@ detection, snapshots, and RTSP, and tells you which piece is the broken one.
 
 ## Running
 
-Open PoopWatch with `dist\PoopWatch\PoopWatch.exe`. The window opens maximized,
-starts the camera watchers, and closing the window stops them.
+Open PoopWatch with `dist\PoopWatch.exe`. The window fills the screen, starts
+the camera watchers, and closing the window stops them.
 
 ```bash
 .venv\Scripts\python -m poopwatch desktop    # same app, run from source

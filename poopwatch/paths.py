@@ -15,7 +15,7 @@ from pathlib import Path
 FROZEN = bool(getattr(sys, "frozen", False))
 
 if FROZEN:
-    # PyInstaller unpacks bundled files under _MEIPASS (the exe folder in onedir builds).
+    # PyInstaller unpacks bundled files under _MEIPASS, a temp folder in the one-file exe.
     BUNDLE = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
     _home = os.getenv("POOPWATCH_HOME", "").strip()
     if _home:

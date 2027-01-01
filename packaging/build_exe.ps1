@@ -1,9 +1,9 @@
-# Builds dist\PoopWatch\PoopWatch.exe: the dashboard, the camera watcher, and
-# the window, in one folder. Run from anywhere:
+# Builds dist\PoopWatch.exe: the dashboard, the camera watcher, and the window,
+# in one file. Run from anywhere:
 #   powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
 #
-# Copy the whole dist\PoopWatch folder to move it. The exe keeps its data in
-# %LOCALAPPDATA%\PoopWatch, or in the folder named by POOPWATCH_HOME.
+# The exe keeps its data in %LOCALAPPDATA%\PoopWatch, or in the folder named
+# by POOPWATCH_HOME.
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -25,7 +25,9 @@ try {
 }
 
 Write-Host "Packaging PoopWatch.exe (this takes several minutes)..."
-& $py -m PyInstaller --noconfirm --clean --windowed --onedir --name PoopWatch `
+# Folder from the earlier one-folder build, if it is still there.
+Remove-Item -LiteralPath (Join-Path $root "dist\PoopWatch") -Recurse -Force -ErrorAction SilentlyContinue
+& $py -m PyInstaller --noconfirm --clean --windowed --onefile --name PoopWatch `
     --distpath (Join-Path $root "dist") `
     --workpath (Join-Path $root "build") `
     --specpath (Join-Path $root "build") `
@@ -38,4 +40,4 @@ Write-Host "Packaging PoopWatch.exe (this takes several minutes)..."
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 
 Write-Host ""
-Write-Host "Done: " (Join-Path $root "dist\PoopWatch\PoopWatch.exe")
+Write-Host "Done: " (Join-Path $root "dist\PoopWatch.exe")
