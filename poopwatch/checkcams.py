@@ -14,14 +14,15 @@ import subprocess
 import time
 from pathlib import Path
 
-from .capture import ffmpeg_bin, scrub
+from .capture import NO_WINDOW, ffmpeg_bin, scrub
 from .config import CameraConfig, Config, config
 
 
 def _ping(host: str, count: int = 20) -> dict:
     try:
         out = subprocess.run(["ping", "-n", str(count), host],
-                             capture_output=True, text=True, timeout=count * 3 + 10).stdout
+                             capture_output=True, text=True, timeout=count * 3 + 10,
+                             creationflags=NO_WINDOW).stdout
     except (OSError, subprocess.TimeoutExpired):
         return {"ok": False, "detail": "ping failed"}
     lost = re.search(r"Lost = (\d+)", out)
@@ -42,7 +43,7 @@ def _stream(cam: CameraConfig) -> dict:
         r = subprocess.run([
             ffmpeg_bin(), "-nostdin", "-loglevel", "error", "-rtsp_transport", "tcp",
             "-timeout", "10000000", "-t", "4", "-i", cam.rtsp_url, "-f", "null", "-",
-        ], capture_output=True, timeout=40)
+        ], capture_output=True, timeout=40, creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired:
         return {"ok": False, "detail": "no response in 40s"}
     err = scrub(r.stderr.decode("utf-8", "replace")).strip().splitlines()
@@ -63,7 +64,8 @@ def _recording(cam: CameraConfig, cfg: Config) -> dict:
         return {"ok": False, "detail": "newest recording is %ds old" % age}
     target = settled[-1]
     r = subprocess.run([ffmpeg_bin(), "-nostdin", "-v", "error", "-i", str(target),
-                        "-f", "null", "-"], capture_output=True, timeout=120)
+                        "-f", "null", "-"], capture_output=True, timeout=120,
+                       creationflags=NO_WINDOW)
     errors = [l for l in r.stderr.decode("utf-8", "replace").splitlines() if l.strip()]
     if age > 120:
         return {"ok": False, "detail": "last recording %d min ago" % (age // 60)}

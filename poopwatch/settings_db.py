@@ -19,9 +19,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-log = logging.getLogger(__name__)
+from .paths import DATA as ROOT
 
-ROOT = Path(__file__).resolve().parent.parent
+log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (

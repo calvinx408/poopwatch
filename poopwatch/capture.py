@@ -22,6 +22,11 @@ from pathlib import Path
 
 from .config import CameraConfig, Config, config
 
+# Child console programs (ffmpeg, ping) get their own console window on
+# Windows unless told not to. The packaged exe has no console, so every
+# launch would flash a window. Pass this to every subprocess call.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 log = logging.getLogger(__name__)
 
 SEGMENT_SECONDS = 10
@@ -219,7 +224,8 @@ class SegmentRecorder:
         ]
         log.info("[%s] starting segmenter -> %s", self.cam.slug, seg_dir)
         self._proc = subprocess.Popen(
-            cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+            cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            creationflags=NO_WINDOW
         )
 
     # ---------------------------------------------------------------- upkeep
@@ -256,7 +262,8 @@ def segments_covering(cam: CameraConfig, start_epoch: float, end_epoch: float,
 
 
 def _run(cmd: list[str], timeout: int = 180) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, timeout=timeout)
+    return subprocess.run(cmd, capture_output=True, timeout=timeout,
+                          creationflags=NO_WINDOW)
 
 
 def build_event_clip(cam: CameraConfig, trigger_epoch: float, out_dir: Path,

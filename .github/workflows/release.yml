@@ -1,0 +1,53 @@
+name: Release
+
+# Every push to main builds PoopWatch.exe and publishes it as a release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python -m pip install --upgrade pip
+          .venv\Scripts\python -m pip install -r requirements.txt -r requirements-desktop.txt
+
+      - name: Build PoopWatch.exe
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
+
+      - name: Zip the app folder
+        shell: pwsh
+        run: |
+          $tag = "v$env:GITHUB_RUN_NUMBER"
+          Compress-Archive -Path dist\PoopWatch -DestinationPath "PoopWatch-$tag-windows.zip"
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          gh release create $env:TAG "PoopWatch-$env:TAG-windows.zip" `
+            --target $env:GITHUB_SHA `
+            --title "PoopWatch $env:TAG" `
+            --notes "Built from commit $sha on main. Unzip the whole folder and run PoopWatch.exe inside it."

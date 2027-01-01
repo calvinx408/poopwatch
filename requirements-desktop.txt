@@ -1,0 +1,5 @@
+# Needed only to build PoopWatch.exe (packaging/build_exe.ps1) and to run
+# `python -m poopwatch desktop`. The window uses Microsoft Edge WebView2,
+# which ships with Windows 11.
+pywebview>=6.2
+pyinstaller>=6.22

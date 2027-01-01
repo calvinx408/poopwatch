@@ -1,5 +1,7 @@
 # PoopWatch
 
+[![Release](https://github.com/calvinx408/poopwatch/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/calvinx408/poopwatch/actions/workflows/release.yml)
+
 Watches a Reolink camera feed and works out whether a dog defecated on your
 property, and whether whoever was walking it picked the mess up.
 
@@ -50,8 +52,8 @@ offline retries on its own without stalling the others.
 Every camera adds a continuously running ffmpeg process plus its share of disk.
 Three levers, in the order worth reaching for:
 
-1. **Turn a camera off from the dashboard.** Each camera is a pill in the header
-  , click it to stop or start that one camera. Stopping it kills its ffmpeg
+1. **Turn a camera off from the dashboard.** Each camera is a pill in the header.
+   Click it to stop or start that one camera. Stopping it kills its ffmpeg
    process and disk writes immediately, and the others keep running.
 2. **`MAX_CONCURRENT_ANALYSES`** (default 2) caps how many events may be
    analyzed at once *across all cameras*, so simultaneous triggers queue instead
@@ -72,27 +74,40 @@ trigger, which is usually where the evidence actually is.
 
 ## Requirements
 
+- Windows 11 (the only version tested). The window uses Microsoft Edge WebView2,
+  which Windows 11 includes. On Windows 10, install the WebView2 runtime if the
+  window doesn't open.
 - Python 3.11+ (tested on 3.14)
 - ffmpeg, `winget install Gyan.FFmpeg`
-- Node 20+ (only to build the dashboard)
+- Node 20+ (only to build the app)
 - A Reolink camera or NVR reachable on your network, with RTSP enabled
 - [Ollama](https://ollama.com) for the free local gate, or an Anthropic API key
+
+## Download
+
+Every push to `main` builds a Windows app and publishes it on the
+[releases page](https://github.com/calvinx408/poopwatch/releases). Download the
+zip for the newest release, unzip the whole folder, and run `PoopWatch.exe`
+inside it. Keep the folder together: the exe needs the files beside it.
 
 ## Setup
 
 ```bash
 python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install -r requirements.txt -r requirements-desktop.txt
 
 # free local gate
 ollama pull qwen2.5vl:7b
 
-# the dashboard
-cd web && npm install && npm run build && cd ..
-
+# build PoopWatch.exe (runs the dashboard build too)
+powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
 ```
 
-Camera addresses, passwords, and alert settings are entered in the dashboard's
+The build writes `dist\PoopWatch\PoopWatch.exe`. Run that file to start the app.
+The whole `dist\PoopWatch` folder is the program, so copy the folder, not just
+the exe. Rebuild after changing code.
+
+Camera addresses, passwords, and alert settings are entered in the app's
 **Settings** panel, so you don't need a `.env` file. Copy `.env.example` to
 `.env` only if you want Claude as the verdict model, which needs
 `ANTHROPIC_API_KEY`.
@@ -111,69 +126,40 @@ detection, snapshots, and RTSP, and tells you which piece is the broken one.
 
 ## Running
 
+Open PoopWatch with `dist\PoopWatch\PoopWatch.exe`. The window opens maximized,
+starts the camera watchers, and closing the window stops them.
+
 ```bash
-.venv\Scripts\python -m poopwatch serve      # dashboard + watcher
-.venv\Scripts\python -m poopwatch watch      # headless
+.venv\Scripts\python -m poopwatch desktop    # same app, run from source
+.venv\Scripts\python -m poopwatch desktop --no-watch   # window only, no cameras
+.venv\Scripts\python -m poopwatch watch      # headless, no window
 .venv\Scripts\python -m poopwatch replay FILE.mp4   # classify existing footage
 ```
 
-The dashboard is at <http://127.0.0.1:8420>. `replay` is the fastest way to tune
-the prompts: point it at a clip you already have and see what the model says, no
-camera or waiting involved.
+`replay` is the fastest way to tune the prompts: point it at a clip you already
+have and see what the model says, no camera or waiting involved.
 
-For UI development, `cd web && npm run dev` serves on :5173 and proxies data
-to the Python backend.
+To change the window size or the app itself, edit `poopwatch/desktop.py`. The
+dashboard screens are in `web/` (React). For UI development, run
+`python -m poopwatch desktop --no-watch` for the backend, then
+`cd web && npm run dev` on :5173, which proxies data to it.
 
-### Starting it on Windows
+### Starting it with Windows
 
-`start-poopwatch.bat` in the project folder starts the server in a minimized
-window and opens the dashboard in your browser. Double-click it to start the
-app by hand.
-
-To start it automatically when you log in, put a shortcut to the launcher in
-your Startup folder. Press `Win+R`, type `shell:startup`, and create a shortcut
-there that points to `start-poopwatch.bat` in the project folder. Startup
-shortcuts run at login, which is what you want: camera passwords live in your
-Windows account's credential store, which only exists once you're logged in.
+Camera passwords live in your Windows account's credential store, which only
+exists once you're logged in, so start PoopWatch after logon. To start it
+automatically, press `Win+R`, type `shell:startup`, and create a shortcut there
+to `PoopWatch.exe`.
 
 To stop the automatic start, delete that shortcut from the Startup folder.
 
-To restart after changing code, double-click `restart-poopwatch.bat`. It stops
-any running copy of the server, then starts it again. Don't run
-`start-poopwatch.bat` while the server is still running: the second copy can't
-bind port 8420.
+### Where the data lives
 
-### Dashboard password
-
-By default the dashboard is reachable only from this computer. To open it from
-other devices on your home network:
-
-1. Set a password. It's stored in your OS credential store, not in the project:
-   ```
-   .venv\Scripts\python -m poopwatch set-password
-   ```
-2. Set `HOST=0.0.0.0` in `.env`. `serve` refuses to listen on the network until
-   a password is set.
-3. Restart the server. Browsers ask for a login. The username is `poopwatch`,
-   and the password is the one you set.
-
-To go back to local-only, run `.venv\Scripts\python -m poopwatch clear-password`
-and set `HOST` back to `127.0.0.1`.
-
-If you forget the password, only someone at the PC can reset it, because the
-app has no "forgot password" link. Run these in the project folder:
-
-```
-.venv\Scripts\python -m poopwatch clear-password
-.venv\Scripts\python -m poopwatch set-password
-```
-
-Then restart the server. Every device will need the new password. If `HOST` is
-still `0.0.0.0`, the server won't start until a password is set.
-
-The password is sent over plain HTTP, so on a shared Wi-Fi network someone
-could read it. For encryption, put the dashboard behind Tailscale or a reverse
-proxy such as Caddy.
+The exe keeps its settings database, `.env`, and recordings in
+`%LOCALAPPDATA%\PoopWatch`, unless the `POOPWATCH_HOME` environment variable
+names another folder. Set it to the project folder to use the same data as
+`python -m poopwatch`. Event clips can be large, so keep the folder on a drive
+with room for them.
 
 Analysis needs Ollama running. The Ollama installer adds a Startup shortcut, so
 it starts at login. Delete the `Ollama.lnk` shortcut from `shell:startup` if you
@@ -271,10 +257,6 @@ What you get:
 
 Choose the optional alerts with the **Extra alerts** dropdown in Settings.
 
-To link alerts to the dashboard, enter the dashboard address under **Alerts**,
-for example `http://192.168.4.143:8420`. Your phone has to reach that address,
-so it works on your home Wi-Fi or over a private network such as Tailscale.
-
 ## Checking and improving detection
 
 Check the cameras whenever recordings look damaged or stop:
@@ -295,11 +277,9 @@ Improve the prompts from your feedback:
    ```
    .venv\Scripts\python -m poopwatch export-false-positives
    ```
-   This writes `evidence
-eviewalse_positives.md`.
+   This writes `evidence\review\false_positives.md`.
 3. Run Claude Code with `scripts\prompt_review.md` as its instructions. It
-   proposes changes in `evidence
-eview\prompt_proposal.diff` and doesn't edit
+   proposes changes in `evidence\review\prompt_proposal.diff` and doesn't edit
    the prompts itself.
 4. Save representative events as test cases, then check any change against
    them:
@@ -342,9 +322,9 @@ not consented to being filmed and analyzed. A few things follow from that:
 - Camera credentials are scrubbed from ffmpeg error output before it is logged
   or served, because ffmpeg echoes the RTSP URL, password included, in most
   of its error messages, and the dashboard displays those.
-- The server binds to `127.0.0.1` by default, so only this machine can reach it.
-  To open it on your home network, set a dashboard password first (see
-  "Dashboard password" below). Don't expose it to the internet.
+- The app's web server listens on `127.0.0.1` only, so nothing outside this
+  computer can reach it. The dashboard is a window, not a web page you can open
+  from other devices.
 - Frames of your camera's view are sent to the Anthropic API when stage 3 runs.
   Set `VERDICT_MODEL=ollama` if you would rather nothing left the machine.
 - Camera recording laws vary by jurisdiction, particularly where audio or a
@@ -362,10 +342,13 @@ poopwatch/
   analyze.py    the schemas and prompts for the gate and the verdict
   pipeline.py   the funnel
   watcher.py    one poll loop per camera, plus the pool that owns them
-  server.py     FastAPI backend
+  server.py     FastAPI backend (the window loads it from 127.0.0.1)
+  desktop.py    the window: starts the backend and watchers, opens the dashboard
+  paths.py      where the code and the data live (source or packaged exe)
   store.py      SQLite event log
   notify.py     ntfy + email
-web/            React dashboard (Vite)
+web/            React dashboard (Vite), built into web/dist
+packaging/      PyInstaller entry point and build_exe.ps1
 ```
 
 ## License

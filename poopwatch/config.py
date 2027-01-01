@@ -22,10 +22,10 @@ from urllib.parse import quote
 from dotenv import load_dotenv
 
 from . import secrets, settings_db
+from .paths import DATA as ROOT
 
 log = logging.getLogger(__name__)
 
-ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
 # CAMERA_<n>_HOST, any n. Discovered from the environment rather than scanned up
@@ -332,9 +332,7 @@ class Config:
     notify_walkbys: bool = field(
         default_factory=lambda: _bool("NOTIFY_WALKBYS", "alerts", "notify_walkbys", False))
 
-    # Server
-    server_host: str = field(
-        default_factory=lambda: _str("HOST", "server", "host", "127.0.0.1"))
+    # Server (the desktop window's internal web server, always on 127.0.0.1)
     server_port: int = field(
         default_factory=lambda: _int("PORT", "server", "port", 8420))
 

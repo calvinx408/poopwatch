@@ -18,9 +18,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, configstore, notify, secrets, settings_db
-from .capture import ffmpeg_bin
+from . import configstore, notify, secrets, settings_db
+from .capture import NO_WINDOW, ffmpeg_bin
 from .config import config
+from .paths import BUNDLE
 from .store import Store
 from .vision import describe_backend, ollama_available
 from .watcher import WatcherPool
@@ -41,60 +42,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-# The app shell and its code are public, so the login form always loads (a
-# home-screen web app on iPhone shows a blank page if the first request fails).
-# Everything that shows data or changes settings needs a session or Basic auth.
-PUBLIC_PATHS = ("/", "/index.html", "/api/login", "/api/logout", "/favicon.svg")
-PUBLIC_PREFIXES = ("/assets/",)
-
-
-@app.middleware("http")
-async def require_dashboard_password(request, call_next):
-    """With a dashboard password set, data and settings need a login. Without
-    one, this does nothing. CORS preflights pass through so the browser can
-    send the real request."""
-    expected = auth.password()
-    path = request.url.path
-    if expected is None or request.method == "OPTIONS":
-        return await call_next(request)
-    if path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
-        return await call_next(request)
-    if auth.check_basic(request.headers.get("authorization"), expected):
-        return await call_next(request)
-    if auth.valid_session(request.cookies.get(auth.COOKIE_NAME), expected):
-        return await call_next(request)
-    return JSONResponse(
-        status_code=401,
-        content={"detail": "dashboard password required"},
-    )
-
-
-class LoginBody(BaseModel):
-    password: str = ""
-
-
-@app.post("/api/login")
-def login(body: LoginBody) -> JSONResponse:
-    expected = auth.password()
-    if expected is None:
-        return JSONResponse({"ok": True, "required": False})
-    if not auth.check_password(body.password, expected):
-        return JSONResponse(status_code=401, content={"detail": "wrong password"})
-    response = JSONResponse({"ok": True, "required": True})
-    response.set_cookie(
-        auth.COOKIE_NAME, auth.make_session(expected),
-        max_age=auth.SESSION_SECONDS, httponly=True, samesite="strict", path="/",
-    )
-    return response
-
-
-@app.post("/api/logout")
-def logout() -> JSONResponse:
-    response = JSONResponse({"ok": True})
-    response.delete_cookie(auth.COOKIE_NAME, path="/")
-    return response
 
 
 class ReviewBody(BaseModel):
@@ -161,11 +108,8 @@ def _camera_view(cam) -> dict:
 
 @app.get("/api/settings")
 def get_settings() -> dict:
-    can_write, reason = configstore.writes_allowed()
     keyring_ok, keyring_detail = secrets.keyring_available()
     return {
-        "editable": can_write,
-        "editable_detail": reason,
         "source": config.source_summary,
         "keyring_available": keyring_ok,
         "keyring_detail": keyring_detail,
@@ -237,11 +181,6 @@ def put_settings(body: SettingsBody) -> dict:
 def put_verdict_model(body: VerdictModelBody) -> dict:
     """Quick update to just the verdict model."""
     try:
-        configstore.require_writes()
-    except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e)) from e
-
-    try:
         current = settings_db.load()
         current.setdefault('models', {})['verdict_model'] = body.verdict_model
         settings_db.save_all(current)
@@ -272,10 +211,6 @@ def test_alerts(body: AlertTestBody) -> dict:
     Uses the submitted (possibly unsaved) values so settings can be checked
     before committing them. A blank SMTP password falls back to the stored one.
     """
-    try:
-        configstore.require_writes()
-    except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e)) from e
 
     # Only the password falls back to the stored value, so it needn't be
     # retyped. Every other field is taken exactly as submitted: if the user
@@ -485,7 +420,7 @@ def get_camera_snapshot(slug: str = PathParam(...)) -> FileResponse:
                 "-i", str(seg),
                 "-frames:v", "1", "-q:v", "3",
                 str(out_jpg),
-            ], capture_output=True, timeout=5)
+            ], capture_output=True, timeout=5, creationflags=NO_WINDOW)
         except subprocess.TimeoutExpired:
             last_error = "extraction timed out"
             continue
@@ -654,7 +589,7 @@ def test_trigger(camera: str | None = None) -> JSONResponse:
 config.ensure_dirs()
 app.mount("/evidence", StaticFiles(directory=str(config.evidence_dir)), name="evidence")
 
-_dist = Path(__file__).resolve().parent.parent / "web" / "dist"
+_dist = BUNDLE / "web" / "dist"
 if _dist.exists():
     app.mount("/assets", StaticFiles(directory=str(_dist / "assets")), name="assets")
 

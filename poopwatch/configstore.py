@@ -53,50 +53,6 @@ class SettingsError(ValueError):
     """A rejected settings change, reported back to the UI verbatim."""
 
 
-# ---------------------------------------------------------------- guardrails
-def _is_loopback(host: str) -> bool:
-    if host in ("localhost", "127.0.0.1", "::1", ""):
-        return True
-    try:
-        return socket.inet_aton(host).startswith(b"\x7f")
-    except OSError:
-        return False
-
-
-def writes_allowed() -> tuple[bool, str]:
-    """Settings writes are only safe when the caller must be authenticated.
-
-    On a loopback-bound server only this machine can reach the dashboard. On
-    a network-bound server, writes are allowed once a dashboard password is
-    set, because the auth middleware then rejects every unauthenticated
-    request. Opt out deliberately with POOPWATCH_ALLOW_REMOTE_CONFIG=1 if you
-    have put your own auth in front.
-    """
-    if os.getenv("POOPWATCH_ALLOW_REMOTE_CONFIG", "").strip().lower() in (
-        "1", "true", "yes", "on"
-    ):
-        return True, "explicitly allowed via POOPWATCH_ALLOW_REMOTE_CONFIG"
-    from . import auth
-
-    if auth.password() is not None:
-        return True, "dashboard password is set"
-    if _is_loopback(config.server_host):
-        return True, "server is bound to loopback"
-    return False, (
-        "settings editing is disabled because the server is bound to "
-        + config.server_host + " rather than localhost. Anyone who can reach "
-        "this page could otherwise change your configuration. Set "
-        "POOPWATCH_ALLOW_REMOTE_CONFIG=1 only if you have put authentication "
-        "in front of it."
-    )
-
-
-def require_writes() -> None:
-    ok, reason = writes_allowed()
-    if not ok:
-        raise PermissionError(reason)
-
-
 # ------------------------------------------------------------------ secrets
 def store_password(key: str, password: str) -> str:
     """Persist one password. Returns the storage actually used."""
@@ -181,7 +137,6 @@ def _clean_section(data: dict[str, Any], name: str,
 
 def save(data: dict[str, Any]) -> list[str]:
     """Validate and persist. Returns warnings worth showing the user."""
-    require_writes()
     warnings: list[str] = []
 
     capture = _clean_section(data, "capture", CAPTURE_FIELDS)

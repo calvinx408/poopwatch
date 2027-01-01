@@ -2,7 +2,7 @@
 
     python -m poopwatch probe        check every dependency and all cameras
     python -m poopwatch watch        run the watchers in the foreground
-    python -m poopwatch serve        run the dashboard (+ watchers)
+    python -m poopwatch desktop      open PoopWatch in its own window (+ watchers)
     python -m poopwatch replay FILE  classify an existing video file
 """
 from __future__ import annotations
@@ -235,28 +235,10 @@ def cmd_watch(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_serve(args: argparse.Namespace) -> int:
-    import uvicorn
+def cmd_desktop(args: argparse.Namespace) -> int:
+    from .desktop import run
 
-    from . import auth
-    from .server import app, pool
-
-    if not auth.is_loopback(config.server_host) and auth.password() is None:
-        print(BAD, "HOST is " + config.server_host + ", which opens the dashboard to your network.")
-        print("      Set a dashboard password first: python -m poopwatch set-password")
-        return 1
-    _mark_interrupted()
-    if not args.no_watch:
-        pool.start()
-        from .watchdog import start as start_watchdog
-
-        start_watchdog(pool)
-    url = "http://" + config.server_host + ":" + str(config.server_port)
-    print("PoopWatch dashboard -> " + url)
-    print("  " + str(len(config.cameras)) + " camera(s) configured")
-    uvicorn.run(app, host=config.server_host, port=config.server_port,
-                log_level="warning")
-    return 0
+    return run(no_watch=args.no_watch)
 
 
 def cmd_replay(args: argparse.Namespace) -> int:
@@ -308,18 +290,15 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("watch", help="run the watchers in the foreground")
 
-    p_serve = sub.add_parser("serve", help="run the dashboard and watchers")
-    p_serve.add_argument("--no-watch", action="store_true",
-                         help="serve the UI without starting capture")
+    p_desktop = sub.add_parser("desktop", help="run the dashboard in its own window")
+    p_desktop.add_argument("--no-watch", action="store_true",
+                           help="show the UI without starting capture")
 
     p_replay = sub.add_parser("replay", help="classify an existing video file")
     p_replay.add_argument("file")
     p_replay.add_argument("--notify", action="store_true",
                           help="actually send alerts (off by default)")
 
-    sub.add_parser("set-password",
-                   help="set the dashboard password (needed to open it on your network)")
-    sub.add_parser("clear-password", help="remove the dashboard password")
     sub.add_parser("export-false-positives",
                    help="write false-positive events and their notes to a Markdown file")
     p_save = sub.add_parser("save-case",
@@ -342,10 +321,8 @@ def main(argv: list[str] | None = None) -> int:
     return {
         "probe": cmd_probe,
         "watch": cmd_watch,
-        "serve": cmd_serve,
+        "desktop": cmd_desktop,
         "replay": cmd_replay,
-        "set-password": cmd_set_password,
-        "clear-password": cmd_clear_password,
         "export-false-positives": cmd_export_false_positives,
         "save-case": cmd_save_case,
         "regress": cmd_regress,
@@ -442,37 +419,6 @@ def cmd_export_false_positives(args: argparse.Namespace) -> int:
     print(OK, str(len(rows)) + " false positive(s) written to " + str(out))
     if missing:
         print(WARN, str(missing) + " of them have no note yet; add one in the dashboard.")
-    return 0
-
-
-def cmd_set_password(args: argparse.Namespace) -> int:
-    import getpass
-
-    from . import auth, secrets
-
-    ok, detail = secrets.keyring_available()
-    if not ok:
-        print(BAD, "no OS credential store available here: " + detail)
-        return 1
-    first = getpass.getpass("New dashboard password: ")
-    if len(first) < 8:
-        print(BAD, "use at least 8 characters")
-        return 1
-    if getpass.getpass("Repeat it: ") != first:
-        print(BAD, "passwords did not match")
-        return 1
-    auth.set_password(first)
-    print(OK, "dashboard password saved (username: " + auth.USERNAME + ")")
-    return 0
-
-
-def cmd_clear_password(args: argparse.Namespace) -> int:
-    from . import auth
-
-    if auth.clear_password():
-        print(OK, "dashboard password removed; the dashboard is local-only again")
-    else:
-        print(WARN, "no dashboard password was set")
     return 0
 
 

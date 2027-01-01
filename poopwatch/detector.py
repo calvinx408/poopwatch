@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
+from .paths import DATA
+
 log = logging.getLogger(__name__)
 
 # COCO class ids used by the stock YOLO weights
@@ -60,7 +62,7 @@ def _load():
     try:
         from ultralytics import YOLO
 
-        weights = Path(__file__).resolve().parent.parent / "models" / MODEL_NAME
+        weights = DATA / "models" / MODEL_NAME
         weights.parent.mkdir(parents=True, exist_ok=True)
         # YOLO() fetches the weights if the path doesn't exist yet.
         _model = YOLO(str(weights) if weights.exists() else MODEL_NAME)

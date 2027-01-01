@@ -178,7 +178,7 @@ def main() -> int:
         print("removed " + str(clear(store)) + " demo events")
     else:
         print("added " + str(seed(store)) + " demo events")
-        print("start the dashboard with:  python -m poopwatch serve --no-watch")
+        print("open the dashboard with:  python -m poopwatch desktop --no-watch")
     return 0
 
 

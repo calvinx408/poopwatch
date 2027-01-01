@@ -16,3 +16,7 @@ __pycache__/
 # --- web build ---
 web/node_modules/
 web/dist/
+
+# --- desktop build output (packaging/build_exe.ps1) ---
+/build/
+/dist/
