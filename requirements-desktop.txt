@@ -2,4 +2,5 @@
 # `python -m poopwatch desktop`. The window uses Microsoft Edge WebView2,
 # which ships with Windows 11.
 pywebview>=6.2
+pystray>=0.19
 pyinstaller>=6.22

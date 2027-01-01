@@ -24,10 +24,15 @@ try {
     Pop-Location
 }
 
+Write-Host "Making the icon..."
+$ico = Join-Path $root "build\poopwatch.ico"
+& $py (Join-Path $root "packaging\make_icon.py") $ico
+if ($LASTEXITCODE -ne 0) { throw "icon generation failed" }
+
 Write-Host "Packaging PoopWatch.exe (this takes several minutes)..."
 # Folder from the earlier one-folder build, if it is still there.
 Remove-Item -LiteralPath (Join-Path $root "dist\PoopWatch") -Recurse -Force -ErrorAction SilentlyContinue
-& $py -m PyInstaller --noconfirm --clean --windowed --onefile --name PoopWatch `
+& $py -m PyInstaller --noconfirm --clean --windowed --onefile --name PoopWatch --icon $ico `
     --distpath (Join-Path $root "dist") `
     --workpath (Join-Path $root "build") `
     --specpath (Join-Path $root "build") `
@@ -36,6 +41,7 @@ Remove-Item -LiteralPath (Join-Path $root "dist\PoopWatch") -Recurse -Force -Err
     --collect-submodules uvicorn `
     --collect-data ultralytics `
     --hidden-import keyring.backends.Windows `
+    --hidden-import pystray._win32 `
     (Join-Path $root "packaging\poopwatch_desktop.py")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 

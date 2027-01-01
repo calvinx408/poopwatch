@@ -142,15 +142,62 @@ def run(no_watch: bool = False) -> int:
     import webview
 
     left, top, width, height = _window_box()
-    webview.create_window(
+    window = webview.create_window(
         "PoopWatch", "http://%s:%d" % (HOST, port),
         x=left, y=top, width=width, height=height, min_size=(1000, 700))
+    tray = _start_tray(window)
     try:
         webview.start()  # blocks until the window is closed
     finally:
         log.info("window closed, shutting down")
+        if tray is not None:
+            try:
+                tray.stop()
+            except Exception:  # already stopped by the tray's Quit item
+                pass
         server.should_exit = True
         web.join(timeout=5)
         if not no_watch:
             pool.stop()
     return 0
+
+
+def _tray_image():
+    from .icon import render
+
+    return render(64)
+
+
+def _start_tray(window):
+    """Minimizing the window hides it to the notification area (bottom right).
+
+    Clicking the tray icon brings the window back. The tray menu has Open and
+    Quit. Returns the tray icon, or None if the tray could not start, in which
+    case minimizing works as usual.
+    """
+    try:
+        import pystray
+
+        def show(icon=None, item=None):
+            window.show()
+            window.restore()
+
+        def quit_app(icon, item):
+            icon.stop()
+            window.destroy()
+
+        menu = pystray.Menu(
+            pystray.MenuItem("Open PoopWatch", show, default=True),
+            pystray.MenuItem("Quit", quit_app),
+        )
+        icon = pystray.Icon("PoopWatch", _tray_image(), "PoopWatch", menu)
+        icon.run_detached()
+    except Exception as e:  # no tray available, or pystray failed to load
+        log.warning("tray icon unavailable: %s", e)
+        return None
+
+    def hide_to_tray():
+        window.hide()
+
+    window.events.minimized += hide_to_tray
+    return icon
